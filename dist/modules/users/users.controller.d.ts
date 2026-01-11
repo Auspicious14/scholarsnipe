@@ -1,8 +1,15 @@
 import { Repository } from 'typeorm';
-import { User } from '../../entities/user.entity';
+import { UserEntity } from './user.entity';
+import { EligibilityProfile } from '../../entities/eligibility-profile.entity';
 export declare class UsersController {
     private userRepo;
-    constructor(userRepo: Repository<User>);
-    create(userData: Partial<User>): Promise<User>;
-    findOne(id: string): Promise<User | null>;
+    private profileRepo;
+    constructor(userRepo: Repository<UserEntity>, profileRepo: Repository<EligibilityProfile>);
+    create(userData: Partial<UserEntity>): Promise<UserEntity>;
+    createProfile(profileData: Partial<EligibilityProfile>): Promise<EligibilityProfile>;
+    getProfile(id: string): Promise<EligibilityProfile>;
+    updateProfile(id: string, profileData: Partial<EligibilityProfile>): Promise<EligibilityProfile>;
+    private checkCompleteness;
+    findAll(): Promise<UserEntity[]>;
+    findOne(id: string): Promise<UserEntity | null>;
 }

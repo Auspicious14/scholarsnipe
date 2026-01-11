@@ -58,7 +58,7 @@ __decorate([
     __metadata("design:type", Boolean)
 ], Score.prototype, "isBeastModeMatch", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ type: 'datetime', default: () => 'CURRENT_TIMESTAMP' }),
+    (0, typeorm_1.Column)({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' }),
     __metadata("design:type", Date)
 ], Score.prototype, "calculatedAt", void 0);
 exports.Score = Score = __decorate([

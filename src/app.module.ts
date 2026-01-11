@@ -3,27 +3,39 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { User } from './entities/user.entity';
-import { Opportunity } from './entities/opportunity.entity';
-import { Score } from './entities/score.entity';
 import { UsersModule } from './modules/users/users.module';
 import { OpportunitiesModule } from './modules/opportunities/opportunities.module';
-import { CrawlerModule } from './modules/crawler/crawler.module';
+import { IngestionModule } from './modules/ingestion/ingestion.module';
+import { NormalizationModule } from './modules/normalization/normalization.module';
+import { EvaluationModule } from './modules/evaluation/evaluation.module';
+import { EligibilityModule } from './modules/eligibility/eligibility.module';
+import { JobsModule } from './modules/jobs/jobs.module';
 import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     ScheduleModule.forRoot(),
-    TypeOrmModule.forRoot({
-      type: 'sqlite',
-      database: 'scholarsniper.sqlite',
-      entities: [User, Opportunity, Score],
-      synchronize: true, // Disable in production
+    TypeOrmModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        type: 'postgres',
+        url: configService.get('DATABASE_URL'),
+        autoLoadEntities: true,
+        synchronize: true, // Only for dev
+        ssl: {
+          rejectUnauthorized: false,
+        },
+      }),
     }),
     UsersModule,
     OpportunitiesModule,
-    CrawlerModule,
+    IngestionModule,
+    NormalizationModule,
+    EvaluationModule,
+    EligibilityModule,
+    JobsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

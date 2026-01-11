@@ -7,7 +7,8 @@ import * as puppeteer from 'puppeteer';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { IntelligenceGateway } from './intelligence.gateway';
 import { NormalizationService } from '../opportunities/normalization.service';
-import { EligibilityEngineService } from '../opportunities/eligibility-engine.service';
+import { EligibilityEngineService } from '../eligibility/eligibility-engine.service';
+import { EligibilityProfile } from '../../entities/eligibility-profile.entity';
 
 @Injectable()
 export class CrawlerService {
@@ -18,6 +19,8 @@ export class CrawlerService {
     private oppRepo: Repository<Opportunity>,
     @InjectRepository(User)
     private userRepo: Repository<User>,
+    @InjectRepository(EligibilityProfile)
+    private profileRepo: Repository<EligibilityProfile>,
     private gateway: IntelligenceGateway,
     private normalizationService: NormalizationService,
     private eligibilityEngine: EligibilityEngineService,
@@ -49,14 +52,47 @@ export class CrawlerService {
 
       const majorSlugs: Record<string, string> = {
         'Computer Science': 'computer-science',
+        'Information Technology': 'information-technology',
+        'Software Engineering': 'computer-science',
         Nursing: 'nursing-nurse-practitioner',
+        Medicine: 'medicine',
         Engineering: 'engineering',
+        'Mechanical Engineering': 'mechanical-engineering',
+        'Civil Engineering': 'civil-engineering',
+        'Electrical Engineering': 'electrical-engineering',
         Architecture: 'architecture',
         Business: 'business',
+        MBA: 'business-administration',
+        Economics: 'economics',
+        Finance: 'finance',
+        Accounting: 'accounting',
+        Management: 'management',
         Art: 'art',
+        Design: 'design-visual-communications',
+        Music: 'music',
+        'Fine Arts': 'fine-arts',
         Biology: 'biology',
+        Biochemistry: 'biochemistry',
+        'Biological Sciences': 'biological-sciences',
         Mathematics: 'mathematics',
+        Statistics: 'statistics',
+        Physics: 'physics',
+        Chemistry: 'chemistry',
+        Geology: 'geology',
         Psychology: 'psychology',
+        Sociology: 'sociology',
+        'Political Science': 'political-science',
+        Anthropology: 'anthropology',
+        Communications: 'communications',
+        Education: 'education',
+        Teaching: 'teaching',
+        Law: 'law',
+        'Criminal Justice': 'criminal-justice',
+        'Legal Studies': 'paralegal-legal-studies',
+        'Environmental Science': 'environmental-science',
+        Sustainability: 'environmental-science',
+        'Marine Biology': 'marine-biology',
+        Ecology: 'ecology',
       };
 
       const slug =
@@ -162,6 +198,7 @@ export class CrawlerService {
         fieldOfStudy: fieldOfStudy,
         url: 'https://tactical-source.com/global-leaders',
         source: 'Secondary Tactical Intel',
+        allowedLevels: ['ANY'],
       },
     ];
 
@@ -188,28 +225,36 @@ export class CrawlerService {
   }
 
   private async notifyUsers(opportunity: Opportunity) {
-    const users = await this.userRepo.find();
+    const profiles = await this.profileRepo.find({ relations: ['account'] });
     this.logger.debug(
-      `Notifying ${users.length} users about: ${opportunity.title}`,
+      `Notifying ${profiles.length} profiles about: ${opportunity.title}`,
     );
 
     let notifiedCount = 0;
-    for (const user of users) {
-      const match = this.eligibilityEngine.evaluate(user, opportunity);
-      this.logger.debug(
-        `User ${user.fullName} (${user.fieldOfStudy}): ${match.eligibilityVerdict}, Score: ${match.finalScore}`,
+    for (const profile of profiles) {
+      // Cast opportunity to any: it follows the legacy Opportunity schema but the engine expects CanonicalOpportunityEntity.
+      // They are structurally similar enough for the basic filtering logic currently in use.
+      const match = this.eligibilityEngine.evaluate(
+        profile,
+        opportunity as any,
       );
 
-      if (match.eligibilityVerdict !== 'INELIGIBLE') {
-        this.gateway.emitScoredTarget(user.id, {
+      const targetRoom = profile.account?.id || profile.id;
+
+      this.logger.debug(
+        `Profile ${profile.id}: ${match.verdict}, Score: ${match.overall_score}`,
+      );
+
+      if (match.verdict !== 'INELIGIBLE') {
+        this.gateway.emitScoredTarget(targetRoom, {
           opportunity,
           match: {
-            eligibilityVerdict: match.eligibilityVerdict,
-            finalScore: match.finalScore,
-            reasons: match.rejectionReasons || [],
-            eligibilityScore: match.eligibilityScore,
-            urgencyScore: match.urgencyScore,
-            rewardScore: match.rewardScore,
+            eligibilityVerdict: match.verdict,
+            finalScore: match.overall_score,
+            reasons: match.rejection_reasons || [],
+            eligibilityScore: match.score_breakdown.discipline_match,
+            urgencyScore: match.score_breakdown.deadline_urgency,
+            rewardScore: match.score_breakdown.reward_value,
             isBeastMode: match.isBeastMode,
           },
         });
@@ -217,7 +262,7 @@ export class CrawlerService {
       }
     }
 
-    this.logger.debug(`Notified ${notifiedCount}/${users.length} users`);
+    this.logger.debug(`Notified ${notifiedCount}/${profiles.length} profiles`);
   }
 
   private parseDeadline(dateStr: string): Date {

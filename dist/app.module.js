@@ -12,12 +12,13 @@ const typeorm_1 = require("@nestjs/typeorm");
 const config_1 = require("@nestjs/config");
 const app_controller_1 = require("./app.controller");
 const app_service_1 = require("./app.service");
-const user_entity_1 = require("./entities/user.entity");
-const opportunity_entity_1 = require("./entities/opportunity.entity");
-const score_entity_1 = require("./entities/score.entity");
 const users_module_1 = require("./modules/users/users.module");
 const opportunities_module_1 = require("./modules/opportunities/opportunities.module");
-const crawler_module_1 = require("./modules/crawler/crawler.module");
+const ingestion_module_1 = require("./modules/ingestion/ingestion.module");
+const normalization_module_1 = require("./modules/normalization/normalization.module");
+const evaluation_module_1 = require("./modules/evaluation/evaluation.module");
+const eligibility_module_1 = require("./modules/eligibility/eligibility.module");
+const jobs_module_1 = require("./modules/jobs/jobs.module");
 const schedule_1 = require("@nestjs/schedule");
 let AppModule = class AppModule {
 };
@@ -27,15 +28,26 @@ exports.AppModule = AppModule = __decorate([
         imports: [
             config_1.ConfigModule.forRoot({ isGlobal: true }),
             schedule_1.ScheduleModule.forRoot(),
-            typeorm_1.TypeOrmModule.forRoot({
-                type: 'sqlite',
-                database: 'scholarsniper.sqlite',
-                entities: [user_entity_1.User, opportunity_entity_1.Opportunity, score_entity_1.Score],
-                synchronize: true,
+            typeorm_1.TypeOrmModule.forRootAsync({
+                imports: [config_1.ConfigModule],
+                inject: [config_1.ConfigService],
+                useFactory: (configService) => ({
+                    type: 'postgres',
+                    url: configService.get('DATABASE_URL'),
+                    autoLoadEntities: true,
+                    synchronize: true,
+                    ssl: {
+                        rejectUnauthorized: false,
+                    },
+                }),
             }),
             users_module_1.UsersModule,
             opportunities_module_1.OpportunitiesModule,
-            crawler_module_1.CrawlerModule,
+            ingestion_module_1.IngestionModule,
+            normalization_module_1.NormalizationModule,
+            evaluation_module_1.EvaluationModule,
+            eligibility_module_1.EligibilityModule,
+            jobs_module_1.JobsModule,
         ],
         controllers: [app_controller_1.AppController],
         providers: [app_service_1.AppService],

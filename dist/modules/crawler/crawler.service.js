@@ -56,17 +56,20 @@ const puppeteer = __importStar(require("puppeteer"));
 const schedule_1 = require("@nestjs/schedule");
 const intelligence_gateway_1 = require("./intelligence.gateway");
 const normalization_service_1 = require("../opportunities/normalization.service");
-const eligibility_engine_service_1 = require("../opportunities/eligibility-engine.service");
+const eligibility_engine_service_1 = require("../eligibility/eligibility-engine.service");
+const eligibility_profile_entity_1 = require("../../entities/eligibility-profile.entity");
 let CrawlerService = CrawlerService_1 = class CrawlerService {
     oppRepo;
     userRepo;
+    profileRepo;
     gateway;
     normalizationService;
     eligibilityEngine;
     logger = new common_1.Logger(CrawlerService_1.name);
-    constructor(oppRepo, userRepo, gateway, normalizationService, eligibilityEngine) {
+    constructor(oppRepo, userRepo, profileRepo, gateway, normalizationService, eligibilityEngine) {
         this.oppRepo = oppRepo;
         this.userRepo = userRepo;
+        this.profileRepo = profileRepo;
         this.gateway = gateway;
         this.normalizationService = normalizationService;
         this.eligibilityEngine = eligibilityEngine;
@@ -91,14 +94,47 @@ let CrawlerService = CrawlerService_1 = class CrawlerService {
             await page.setUserAgent('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
             const majorSlugs = {
                 'Computer Science': 'computer-science',
+                'Information Technology': 'information-technology',
+                'Software Engineering': 'computer-science',
                 Nursing: 'nursing-nurse-practitioner',
+                Medicine: 'medicine',
                 Engineering: 'engineering',
+                'Mechanical Engineering': 'mechanical-engineering',
+                'Civil Engineering': 'civil-engineering',
+                'Electrical Engineering': 'electrical-engineering',
                 Architecture: 'architecture',
                 Business: 'business',
+                MBA: 'business-administration',
+                Economics: 'economics',
+                Finance: 'finance',
+                Accounting: 'accounting',
+                Management: 'management',
                 Art: 'art',
+                Design: 'design-visual-communications',
+                Music: 'music',
+                'Fine Arts': 'fine-arts',
                 Biology: 'biology',
+                Biochemistry: 'biochemistry',
+                'Biological Sciences': 'biological-sciences',
                 Mathematics: 'mathematics',
+                Statistics: 'statistics',
+                Physics: 'physics',
+                Chemistry: 'chemistry',
+                Geology: 'geology',
                 Psychology: 'psychology',
+                Sociology: 'sociology',
+                'Political Science': 'political-science',
+                Anthropology: 'anthropology',
+                Communications: 'communications',
+                Education: 'education',
+                Teaching: 'teaching',
+                Law: 'law',
+                'Criminal Justice': 'criminal-justice',
+                'Legal Studies': 'paralegal-legal-studies',
+                'Environmental Science': 'environmental-science',
+                Sustainability: 'environmental-science',
+                'Marine Biology': 'marine-biology',
+                Ecology: 'ecology',
             };
             const slug = majorSlugs[fieldOfStudy] ||
                 fieldOfStudy.toLowerCase().replace(/ /g, '-');
@@ -185,6 +221,7 @@ let CrawlerService = CrawlerService_1 = class CrawlerService {
                 fieldOfStudy: fieldOfStudy,
                 url: 'https://tactical-source.com/global-leaders',
                 source: 'Secondary Tactical Intel',
+                allowedLevels: ['ANY'],
             },
         ];
         for (const item of mockData) {
@@ -207,29 +244,30 @@ let CrawlerService = CrawlerService_1 = class CrawlerService {
         await this.notifyUsers(saved);
     }
     async notifyUsers(opportunity) {
-        const users = await this.userRepo.find();
-        this.logger.debug(`Notifying ${users.length} users about: ${opportunity.title}`);
+        const profiles = await this.profileRepo.find({ relations: ['account'] });
+        this.logger.debug(`Notifying ${profiles.length} profiles about: ${opportunity.title}`);
         let notifiedCount = 0;
-        for (const user of users) {
-            const match = this.eligibilityEngine.evaluate(user, opportunity);
-            this.logger.debug(`User ${user.fullName} (${user.fieldOfStudy}): ${match.eligibilityVerdict}, Score: ${match.finalScore}`);
-            if (match.eligibilityVerdict !== 'INELIGIBLE') {
-                this.gateway.emitScoredTarget(user.id, {
+        for (const profile of profiles) {
+            const match = this.eligibilityEngine.evaluate(profile, opportunity);
+            const targetRoom = profile.account?.id || profile.id;
+            this.logger.debug(`Profile ${profile.id}: ${match.verdict}, Score: ${match.overall_score}`);
+            if (match.verdict !== 'INELIGIBLE') {
+                this.gateway.emitScoredTarget(targetRoom, {
                     opportunity,
                     match: {
-                        eligibilityVerdict: match.eligibilityVerdict,
-                        finalScore: match.finalScore,
-                        reasons: match.rejectionReasons || [],
-                        eligibilityScore: match.eligibilityScore,
-                        urgencyScore: match.urgencyScore,
-                        rewardScore: match.rewardScore,
+                        eligibilityVerdict: match.verdict,
+                        finalScore: match.overall_score,
+                        reasons: match.rejection_reasons || [],
+                        eligibilityScore: match.score_breakdown.discipline_match,
+                        urgencyScore: match.score_breakdown.deadline_urgency,
+                        rewardScore: match.score_breakdown.reward_value,
                         isBeastMode: match.isBeastMode,
                     },
                 });
                 notifiedCount++;
             }
         }
-        this.logger.debug(`Notified ${notifiedCount}/${users.length} users`);
+        this.logger.debug(`Notified ${notifiedCount}/${profiles.length} profiles`);
     }
     parseDeadline(dateStr) {
         const cleanStr = dateStr.replace('Due Date:', '').trim();
@@ -264,7 +302,9 @@ exports.CrawlerService = CrawlerService = CrawlerService_1 = __decorate([
     (0, common_1.Injectable)(),
     __param(0, (0, typeorm_1.InjectRepository)(opportunity_entity_1.Opportunity)),
     __param(1, (0, typeorm_1.InjectRepository)(user_entity_1.User)),
+    __param(2, (0, typeorm_1.InjectRepository)(eligibility_profile_entity_1.EligibilityProfile)),
     __metadata("design:paramtypes", [typeorm_2.Repository,
+        typeorm_2.Repository,
         typeorm_2.Repository,
         intelligence_gateway_1.IntelligenceGateway,
         normalization_service_1.NormalizationService,

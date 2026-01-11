@@ -14,19 +14,18 @@ const user_entity_1 = require("../../entities/user.entity");
 const crawler_service_1 = require("./crawler.service");
 const intelligence_gateway_1 = require("./intelligence.gateway");
 const normalization_service_1 = require("../opportunities/normalization.service");
-const eligibility_engine_service_1 = require("../opportunities/eligibility-engine.service");
+const eligibility_module_1 = require("../eligibility/eligibility.module");
+const eligibility_profile_entity_1 = require("../../entities/eligibility-profile.entity");
 let CrawlerModule = class CrawlerModule {
 };
 exports.CrawlerModule = CrawlerModule;
 exports.CrawlerModule = CrawlerModule = __decorate([
     (0, common_1.Module)({
-        imports: [typeorm_1.TypeOrmModule.forFeature([opportunity_entity_1.Opportunity, user_entity_1.User])],
-        providers: [
-            crawler_service_1.CrawlerService,
-            intelligence_gateway_1.IntelligenceGateway,
-            normalization_service_1.NormalizationService,
-            eligibility_engine_service_1.EligibilityEngineService,
+        imports: [
+            typeorm_1.TypeOrmModule.forFeature([opportunity_entity_1.Opportunity, user_entity_1.User, eligibility_profile_entity_1.EligibilityProfile]),
+            eligibility_module_1.EligibilityModule,
         ],
+        providers: [crawler_service_1.CrawlerService, intelligence_gateway_1.IntelligenceGateway, normalization_service_1.NormalizationService],
         exports: [crawler_service_1.CrawlerService, intelligence_gateway_1.IntelligenceGateway],
     })
 ], CrawlerModule);

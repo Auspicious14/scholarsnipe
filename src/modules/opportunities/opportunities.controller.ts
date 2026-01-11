@@ -2,10 +2,11 @@ import { Controller, Get, Post, Body, Param, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Opportunity } from '../../entities/opportunity.entity';
-import { User } from '../../entities/user.entity';
-import { Score } from '../../entities/score.entity';
-import { CrawlerService } from '../crawler/crawler.service';
-import { EligibilityEngineService } from './eligibility-engine.service';
+import { EligibilityProfile } from '../../entities/eligibility-profile.entity';
+import { ScraperService } from '../ingestion/scraper.service';
+import { EligibilityEngineService } from '../eligibility/eligibility-engine.service';
+import { DISCIPLINE_MAP, EDUCATION_LEVEL_MAP } from './types';
+import { MatchResult } from '../eligibility/types';
 
 @Controller('opportunities')
 export class OpportunitiesController {
@@ -14,17 +15,23 @@ export class OpportunitiesController {
   constructor(
     @InjectRepository(Opportunity)
     private oppRepo: Repository<Opportunity>,
-    @InjectRepository(User)
-    private userRepo: Repository<User>,
-    @InjectRepository(Score)
-    private scoreRepo: Repository<Score>,
-    private crawlerService: CrawlerService,
+    @InjectRepository(EligibilityProfile)
+    private profileRepo: Repository<EligibilityProfile>,
+    private scraperService: ScraperService,
     private eligibilityEngine: EligibilityEngineService,
   ) {}
 
+  @Get('metadata')
+  getMetadata() {
+    return {
+      disciplines: DISCIPLINE_MAP,
+      educationLevels: EDUCATION_LEVEL_MAP,
+    };
+  }
+
   @Post('scrape')
   async triggerScrape(@Body('fieldOfStudy') fieldOfStudy: string) {
-    this.crawlerService.scrape(fieldOfStudy || 'Computer Science');
+    this.scraperService.scrape(fieldOfStudy || 'Computer Science');
     return {
       message: `Scrape sequence initiated for ${fieldOfStudy || 'Computer Science'}.`,
     };
@@ -32,7 +39,6 @@ export class OpportunitiesController {
 
   @Post('purge')
   async purge() {
-    await this.scoreRepo.clear();
     await this.oppRepo.clear();
     return { message: 'Intelligence database purged.' };
   }
@@ -42,10 +48,12 @@ export class OpportunitiesController {
     return this.oppRepo.find();
   }
 
-  @Get('feed/:userId')
-  async getFeed(@Param('userId') userId: string) {
-    const user = await this.userRepo.findOne({ where: { id: userId } });
-    if (!user) return { error: 'User not found' };
+  @Get('feed/:profileId')
+  async getFeed(@Param('profileId') profileId: string) {
+    const profile = await this.profileRepo.findOne({
+      where: { id: profileId },
+    });
+    if (!profile) return { error: 'Profile not found' };
 
     const opportunities = await this.oppRepo.find({
       where: { status: 'active' },
@@ -53,19 +61,17 @@ export class OpportunitiesController {
 
     const feed = opportunities
       .map((opp) => {
-        const match = this.eligibilityEngine.evaluate(user, opp);
-        if (match.eligibilityVerdict === 'INELIGIBLE') return null;
+        // Cast opportunity to any if needed, or ensure Compatibility
+        const match = this.eligibilityEngine.evaluate(profile, opp as any);
+        if (match.verdict === 'INELIGIBLE') return null;
 
         return {
           opportunity: opp,
           match: {
-            eligibilityVerdict: match.eligibilityVerdict,
-            finalScore: match.finalScore,
-            reasons: match.rejectionReasons || [],
-            // Including these for the UI to display breakdown
-            eligibilityScore: match.eligibilityScore,
-            urgencyScore: match.urgencyScore,
-            rewardScore: match.rewardScore,
+            eligibilityVerdict: match.verdict,
+            finalScore: match.overall_score,
+            rejectionReasons: match.rejection_reasons || [],
+            scoreBreakdown: match.score_breakdown,
             isBeastMode: match.isBeastMode,
           },
         };

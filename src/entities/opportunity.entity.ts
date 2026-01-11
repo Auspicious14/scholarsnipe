@@ -7,6 +7,12 @@ export type DisciplineGroup =
   | 'HEALTH'
   | 'CS_IT'
   | 'ARTS'
+  | 'BUSINESS'
+  | 'SOCIAL_SCIENCES'
+  | 'PHYSICAL_SCIENCES'
+  | 'EDUCATION'
+  | 'LAW_LEGAL'
+  | 'ENVIRONMENTAL'
   | 'ANY';
 
 export type EducationLevel = 'UG' | 'PG' | 'PHD';

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { DisciplineGroup, EducationLevel } from './types';
+import { DisciplineGroup, EducationLevel, DISCIPLINE_MAP } from './types';
 
 @Injectable()
 export class NormalizationService {
@@ -54,36 +54,23 @@ export class NormalizationService {
     fieldOfStudy: string,
   ): DisciplineGroup {
     const field = (fieldOfStudy || '').toLowerCase();
+    const cleanText = text.toLowerCase();
 
-    if (
-      field.includes('computer') ||
-      field.includes('it') ||
-      text.includes('software') ||
-      text.includes('computing')
-    )
-      return 'CS_IT';
-    if (field.includes('engineering')) return 'ENGINEERING';
-    if (field.includes('bio') || field.includes('biology'))
-      return 'BIO_SCIENCES';
-    if (
-      field.includes('health') ||
-      field.includes('nursing') ||
-      field.includes('medical')
-    )
-      return 'HEALTH';
-    if (
-      field.includes('art') ||
-      field.includes('design') ||
-      field.includes('music')
-    )
-      return 'ARTS';
+    // 1. Match by profile field of study first
+    for (const group of Object.keys(DISCIPLINE_MAP) as DisciplineGroup[]) {
+      const config = DISCIPLINE_MAP[group];
+      if (config.majors.some((m) => field.includes(m.toLowerCase()))) {
+        return group;
+      }
+    }
 
-    // Fallback search in text
-    if (text.includes('engineering')) return 'ENGINEERING';
-    if (text.includes('computer science') || text.includes('coding'))
-      return 'CS_IT';
-    if (text.includes('biological') || text.includes('biomedical'))
-      return 'BIO_SCIENCES';
+    // 2. Fallback to keyword matching in text
+    for (const group of Object.keys(DISCIPLINE_MAP) as DisciplineGroup[]) {
+      const config = DISCIPLINE_MAP[group];
+      if (config.keywords.some((key) => cleanText.includes(key))) {
+        return group;
+      }
+    }
 
     return 'ANY';
   }
@@ -140,7 +127,7 @@ export class NormalizationService {
     if (text.includes('graduate') || text.includes('master')) levels.push('PG');
     if (text.includes('phd') || text.includes('doctoral')) levels.push('PHD');
 
-    return levels.length > 0 ? levels : ['UG']; // Default to UG if unknown
+    return levels.length > 0 ? levels : ['UG', 'PG']; // Default to UG and PG if unknown
   }
 
   private calculateConfidence(raw: any): number {

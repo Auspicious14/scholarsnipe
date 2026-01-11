@@ -16,15 +16,48 @@ exports.UsersController = void 0;
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
 const typeorm_2 = require("typeorm");
-const user_entity_1 = require("../../entities/user.entity");
+const user_entity_1 = require("./user.entity");
+const eligibility_profile_entity_1 = require("../../entities/eligibility-profile.entity");
 let UsersController = class UsersController {
     userRepo;
-    constructor(userRepo) {
+    profileRepo;
+    constructor(userRepo, profileRepo) {
         this.userRepo = userRepo;
+        this.profileRepo = profileRepo;
     }
     async create(userData) {
         const user = this.userRepo.create(userData);
         return this.userRepo.save(user);
+    }
+    async createProfile(profileData) {
+        const profile = this.profileRepo.create({
+            ...profileData,
+            isComplete: this.checkCompleteness(profileData),
+        });
+        return this.profileRepo.save(profile);
+    }
+    async getProfile(id) {
+        const profile = await this.profileRepo.findOne({ where: { id } });
+        if (!profile)
+            throw new common_1.NotFoundException('Profile not found');
+        return profile;
+    }
+    async updateProfile(id, profileData) {
+        const profile = await this.profileRepo.findOne({ where: { id } });
+        if (!profile)
+            throw new common_1.NotFoundException('Profile not found');
+        Object.assign(profile, profileData);
+        profile.isComplete = this.checkCompleteness(profile);
+        return this.profileRepo.save(profile);
+    }
+    checkCompleteness(profile) {
+        return !!(profile.country &&
+            profile.major &&
+            profile.educationLevel &&
+            profile.gpa);
+    }
+    async findAll() {
+        return this.userRepo.find();
     }
     async findOne(id) {
         return this.userRepo.findOne({ where: { id } });
@@ -39,6 +72,34 @@ __decorate([
     __metadata("design:returntype", Promise)
 ], UsersController.prototype, "create", null);
 __decorate([
+    (0, common_1.Post)('profiles'),
+    __param(0, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [Object]),
+    __metadata("design:returntype", Promise)
+], UsersController.prototype, "createProfile", null);
+__decorate([
+    (0, common_1.Get)('profiles/:id'),
+    __param(0, (0, common_1.Param)('id')),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String]),
+    __metadata("design:returntype", Promise)
+], UsersController.prototype, "getProfile", null);
+__decorate([
+    (0, common_1.Patch)('profiles/:id'),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Body)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", Promise)
+], UsersController.prototype, "updateProfile", null);
+__decorate([
+    (0, common_1.Get)(),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", []),
+    __metadata("design:returntype", Promise)
+], UsersController.prototype, "findAll", null);
+__decorate([
     (0, common_1.Get)(':id'),
     __param(0, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
@@ -47,7 +108,9 @@ __decorate([
 ], UsersController.prototype, "findOne", null);
 exports.UsersController = UsersController = __decorate([
     (0, common_1.Controller)('users'),
-    __param(0, (0, typeorm_1.InjectRepository)(user_entity_1.User)),
-    __metadata("design:paramtypes", [typeorm_2.Repository])
+    __param(0, (0, typeorm_1.InjectRepository)(user_entity_1.UserEntity)),
+    __param(1, (0, typeorm_1.InjectRepository)(eligibility_profile_entity_1.EligibilityProfile)),
+    __metadata("design:paramtypes", [typeorm_2.Repository,
+        typeorm_2.Repository])
 ], UsersController);
 //# sourceMappingURL=users.controller.js.map

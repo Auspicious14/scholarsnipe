@@ -9,6 +9,7 @@ var NormalizationService_1;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.NormalizationService = void 0;
 const common_1 = require("@nestjs/common");
+const types_1 = require("./types");
 let NormalizationService = NormalizationService_1 = class NormalizationService {
     logger = new common_1.Logger(NormalizationService_1.name);
     normalize(raw) {
@@ -41,29 +42,19 @@ let NormalizationService = NormalizationService_1 = class NormalizationService {
     }
     resolveDisciplineGroup(text, fieldOfStudy) {
         const field = (fieldOfStudy || '').toLowerCase();
-        if (field.includes('computer') ||
-            field.includes('it') ||
-            text.includes('software') ||
-            text.includes('computing'))
-            return 'CS_IT';
-        if (field.includes('engineering'))
-            return 'ENGINEERING';
-        if (field.includes('bio') || field.includes('biology'))
-            return 'BIO_SCIENCES';
-        if (field.includes('health') ||
-            field.includes('nursing') ||
-            field.includes('medical'))
-            return 'HEALTH';
-        if (field.includes('art') ||
-            field.includes('design') ||
-            field.includes('music'))
-            return 'ARTS';
-        if (text.includes('engineering'))
-            return 'ENGINEERING';
-        if (text.includes('computer science') || text.includes('coding'))
-            return 'CS_IT';
-        if (text.includes('biological') || text.includes('biomedical'))
-            return 'BIO_SCIENCES';
+        const cleanText = text.toLowerCase();
+        for (const group of Object.keys(types_1.DISCIPLINE_MAP)) {
+            const config = types_1.DISCIPLINE_MAP[group];
+            if (config.majors.some((m) => field.includes(m.toLowerCase()))) {
+                return group;
+            }
+        }
+        for (const group of Object.keys(types_1.DISCIPLINE_MAP)) {
+            const config = types_1.DISCIPLINE_MAP[group];
+            if (config.keywords.some((key) => cleanText.includes(key))) {
+                return group;
+            }
+        }
         return 'ANY';
     }
     resolveCountries(text) {
@@ -102,7 +93,7 @@ let NormalizationService = NormalizationService_1 = class NormalizationService {
             levels.push('PG');
         if (text.includes('phd') || text.includes('doctoral'))
             levels.push('PHD');
-        return levels.length > 0 ? levels : ['UG'];
+        return levels.length > 0 ? levels : ['UG', 'PG'];
     }
     calculateConfidence(raw) {
         let score = 0.5;

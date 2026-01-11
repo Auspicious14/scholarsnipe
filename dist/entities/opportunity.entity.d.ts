@@ -1,5 +1,5 @@
 import { Score } from './score.entity';
-export type DisciplineGroup = 'ENGINEERING' | 'BIO_SCIENCES' | 'HEALTH' | 'CS_IT' | 'ARTS' | 'ANY';
+export type DisciplineGroup = 'ENGINEERING' | 'BIO_SCIENCES' | 'HEALTH' | 'CS_IT' | 'ARTS' | 'BUSINESS' | 'SOCIAL_SCIENCES' | 'PHYSICAL_SCIENCES' | 'EDUCATION' | 'LAW_LEGAL' | 'ENVIRONMENTAL' | 'ANY';
 export type EducationLevel = 'UG' | 'PG' | 'PHD';
 export declare class Opportunity {
     id: string;

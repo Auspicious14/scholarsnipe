@@ -9,14 +9,18 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.UsersModule = void 0;
 const common_1 = require("@nestjs/common");
 const typeorm_1 = require("@nestjs/typeorm");
-const user_entity_1 = require("../../entities/user.entity");
+const user_entity_1 = require("./user.entity");
+const user_account_entity_1 = require("../../entities/user-account.entity");
+const eligibility_profile_entity_1 = require("../../entities/eligibility-profile.entity");
 const users_controller_1 = require("./users.controller");
 let UsersModule = class UsersModule {
 };
 exports.UsersModule = UsersModule;
 exports.UsersModule = UsersModule = __decorate([
     (0, common_1.Module)({
-        imports: [typeorm_1.TypeOrmModule.forFeature([user_entity_1.User])],
+        imports: [
+            typeorm_1.TypeOrmModule.forFeature([user_entity_1.UserEntity, user_account_entity_1.UserAccount, eligibility_profile_entity_1.EligibilityProfile]),
+        ],
         controllers: [users_controller_1.UsersController],
         exports: [typeorm_1.TypeOrmModule],
     })

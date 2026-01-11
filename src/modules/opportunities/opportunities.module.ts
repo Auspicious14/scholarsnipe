@@ -1,20 +1,32 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Opportunity } from '../../entities/opportunity.entity';
-import { User } from '../../entities/user.entity';
-import { Score } from '../../entities/score.entity';
+import { CanonicalOpportunityEntity } from './canonical-opportunity.entity';
 import { OpportunitiesController } from './opportunities.controller';
-import { CrawlerModule } from '../crawler/crawler.module';
-import { NormalizationService } from './normalization.service';
-import { EligibilityEngineService } from './eligibility-engine.service';
+import { IngestionModule } from '../ingestion/ingestion.module';
+import { EligibilityModule } from '../eligibility/eligibility.module';
+import { Opportunity } from '../../entities/opportunity.entity';
+import { UserEntity } from '../users/user.entity';
+import { Score } from '../../entities/score.entity';
+import { User } from '../../entities/user.entity';
+import { EligibilityProfile } from '../../entities/eligibility-profile.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Opportunity, User, Score]),
-    CrawlerModule,
+    TypeOrmModule.forFeature([
+      CanonicalOpportunityEntity,
+      EligibilityProfile,
+
+      // Supporting legacy entities referenced in controller for now,
+      // ideally refactor controller to use new entities
+      Opportunity,
+      UserEntity,
+      Score,
+      User,
+    ]),
+    IngestionModule,
+    EligibilityModule,
   ],
   controllers: [OpportunitiesController],
-  providers: [NormalizationService, EligibilityEngineService],
-  exports: [NormalizationService, EligibilityEngineService],
+  exports: [TypeOrmModule],
 })
 export class OpportunitiesModule {}
